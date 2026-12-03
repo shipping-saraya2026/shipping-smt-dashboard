@@ -1,0 +1,379 @@
+<title>SMT Container Loading</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: teal hero, 4 day cards with container counts, calendar rail, per-day container tables. Ports keep the Excel colour family (Tokyo pink, Osaka yellow, Nagoya blue, Hakata violet). */
+:root{
+  --bg:#EAF3F2; --surface:#FFFFFF; --surface-2:#F4FAF9; --ink:#10323A; --muted:#58757B; --line:#D3E4E3;
+  --brand:#0F6B78; --brand-ink:#FFFFFF; --brand-soft:#DCF0EF; --hero-a:#CFEBE8; --hero-b:#EEF8F4;
+  --warn-bg:#FFF4D6; --warn-line:#EBCF85; --warn-ink:#684C00;
+  --tokyo:#C81F74; --tokyo-bg:#FFE3F1;
+  --osaka:#9A6B00; --osaka-bg:#FFF0B3;
+  --nagoya:#1F63C2; --nagoya-bg:#DCEAFF;
+  --hakata:#6F35C4; --hakata-bg:#EBDFFF;
+  --unk:#5E6E72; --unk-bg:#E6ECEC;
+  --dom:#23844A; --dom-bg:#DDF3E3;
+  --mod:#C0261C; --mod-bg:#FDE4E1;
+  --k1:#DDF2F6; --k2:#FFEBD2; --k3:#E7E0FA; --k4:#DDF3E3;
+  --past:#5F7378; --past-bg:#E4ECEC; --tomorrow:#B4520F; --tomorrow-bg:#FFE6D1;
+  --neon:#39FF14; --logo-bg:#0B2E33;
+  --shadow:0 1px 2px rgba(16,50,58,.06),0 6px 18px rgba(16,50,58,.06);
+  --font:'IBM Plex Sans Thai','Noto Sans Thai',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1A1E; --surface:#12292E; --surface-2:#173238; --ink:#E5F2F1; --muted:#93B0B4; --line:#25464C;
+    --brand:#58C9D6; --brand-ink:#06262B; --brand-soft:#173C42; --hero-a:#16393F; --hero-b:#12292E;
+    --warn-bg:#3A2F10; --warn-line:#6B5818; --warn-ink:#F2D98A;
+    --tokyo:#FF86BE; --tokyo-bg:#3F1A2E; --osaka:#F2C34E; --osaka-bg:#3B3010;
+    --nagoya:#86B6FF; --nagoya-bg:#16304F; --hakata:#C3A0FF; --hakata-bg:#2E2150;
+    --unk:#A7BBBE; --unk-bg:#243A3F; --dom:#6FD38C; --dom-bg:#173626;
+    --mod:#FF8D84; --mod-bg:#43201F;
+    --k1:#16373E; --k2:#3C2D17; --k3:#2A2347; --k4:#173626;
+    --past:#A7BBBE; --past-bg:#243A3F; --tomorrow:#FFB070; --tomorrow-bg:#43301D;
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.25);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1A1E; --surface:#12292E; --surface-2:#173238; --ink:#E5F2F1; --muted:#93B0B4; --line:#25464C;
+  --brand:#58C9D6; --brand-ink:#06262B; --brand-soft:#173C42; --hero-a:#16393F; --hero-b:#12292E;
+  --warn-bg:#3A2F10; --warn-line:#6B5818; --warn-ink:#F2D98A;
+  --tokyo:#FF86BE; --tokyo-bg:#3F1A2E; --osaka:#F2C34E; --osaka-bg:#3B3010;
+  --nagoya:#86B6FF; --nagoya-bg:#16304F; --hakata:#C3A0FF; --hakata-bg:#2E2150;
+  --unk:#A7BBBE; --unk-bg:#243A3F; --dom:#6FD38C; --dom-bg:#173626;
+  --mod:#FF8D84; --mod-bg:#43201F;
+  --k1:#16373E; --k2:#3C2D17; --k3:#2A2347; --k4:#173626;
+  --past:#A7BBBE; --past-bg:#243A3F; --tomorrow:#FFB070; --tomorrow-bg:#43301D;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.25);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;
+  padding-block:20px 36px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-weight:500;letter-spacing:-.01em}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;padding:22px 24px;border-radius:20px;
+  background:linear-gradient(120deg,var(--hero-a),var(--hero-b));border:1px solid var(--line);box-shadow:var(--shadow)}
+.logo{display:inline-block;background:var(--logo-bg);color:var(--neon);font-weight:700;letter-spacing:.08em;font-size:12px;padding:4px 10px;border-radius:8px;text-shadow:0 0 8px rgba(57,255,20,.55)}
+.hero h1{font-size:clamp(22px,3.4vw,30px);font-weight:700;line-height:1.25;margin-top:10px;text-wrap:balance}
+.hero .sub{color:var(--muted);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:12.5px;color:var(--ink)}
+.chip b{font-weight:600}
+.hero svg{width:150px;height:auto;max-width:100%}
+.alert{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:14px;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink)}
+.alert svg{flex:none;margin-top:2px}
+.alert b{font-weight:600}
+
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{border-radius:16px;padding:14px 16px;border:1px solid var(--line);min-width:0}
+.kpi:nth-child(1){background:var(--k1)} .kpi:nth-child(2){background:var(--k2)} .kpi:nth-child(3){background:var(--k3)} .kpi:nth-child(4){background:var(--k4)}
+.kpi .l{font-size:12.5px;color:var(--muted)}
+.kpi .v{font-size:30px;font-weight:700;line-height:1.15;margin-top:2px}
+.kpi .v small{font-size:14px;font-weight:500;color:var(--muted);margin-left:4px}
+.kpi .d{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pchip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;background:var(--pb);color:var(--pc);font-weight:600;font-size:12.5px;border:1.5px solid var(--pc)}
+
+/* port colour hooks */
+.p-tokyo{--pc:var(--tokyo);--pb:var(--tokyo-bg)} .p-osaka{--pc:var(--osaka);--pb:var(--osaka-bg)}
+.p-nagoya{--pc:var(--nagoya);--pb:var(--nagoya-bg)} .p-hakata{--pc:var(--hakata);--pb:var(--hakata-bg)}
+.p-unk{--pc:var(--unk);--pb:var(--unk-bg)} .p-dom{--pc:var(--dom);--pb:var(--dom-bg)}
+
+/* main grid */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.rail{display:flex;flex-direction:column;gap:16px;min-width:0;position:sticky;top:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 0}
+.card-h h2{font-size:15px;font-weight:600}
+.btn{font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;border:1px solid var(--brand);background:transparent;color:var(--brand);cursor:pointer}
+.btn:hover{background:var(--brand-soft)}
+.btn:focus-visible,.day:focus-visible,.cal button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* day cards */
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.day{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);text-decoration:none;color:inherit;min-width:0}
+.day:hover{border-color:var(--brand)}
+.day.today{border:2px solid var(--brand);background:linear-gradient(180deg,var(--brand-soft),var(--surface) 60%)}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.dd{font-size:20px;font-weight:700;line-height:1.2}
+.dw{font-size:12.5px;color:var(--muted)}
+.st{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.st.past{background:var(--past-bg);color:var(--past)} .st.today{background:var(--brand);color:var(--brand-ink)}
+.st.tmr{background:var(--tomorrow-bg);color:var(--tomorrow)} .st.later{background:var(--unk-bg);color:var(--unk)}
+.big{display:flex;align-items:baseline;gap:6px}
+.big b{font-size:44px;line-height:1;font-weight:700}
+.big span{font-size:15px;color:var(--muted)}
+.split{font-size:12.5px;color:var(--muted);min-height:19px}
+.boxes{display:flex;flex-wrap:wrap;gap:6px;min-height:24px}
+.cbox{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:22px;padding:0 6px;border-radius:5px;background:var(--pb);color:var(--pc);border:2px solid var(--pc);font-size:11.5px;font-weight:700}
+.cbox.bottle{border-style:dashed}
+.dfoot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px}
+.dfoot b{color:var(--ink);font-weight:600}
+
+/* detail */
+.dayblock{display:flex;flex-direction:column;gap:12px;scroll-margin-top:12px}
+.dayhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:2px 2px}
+.dayhead h2{font-size:18px;font-weight:700}
+.dayhead .meta{color:var(--muted);font-size:13px}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ccard{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0;box-shadow:var(--shadow)}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:var(--pb);border-bottom:2px solid var(--pc)}
+.chead .t{font-weight:700;font-size:14.5px;min-width:0}
+.chead .t small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.pbadge{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:999px;background:var(--surface);color:var(--pc);border:2px solid var(--pc);font-weight:700;font-size:13px;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-weight:600;font-size:12px;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th.r,td.r{text-align:right}
+tbody tr:last-child td{border-bottom:0}
+tfoot td{background:var(--surface-2);font-weight:600;border-top:1px solid var(--line);border-bottom:0}
+td.code{white-space:nowrap;font-family:var(--mono);font-weight:600;color:var(--brand)}
+td .std{display:block;color:var(--muted);font-size:12px}
+.tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--mod-bg);color:var(--mod);font-size:11.5px;font-weight:600;vertical-align:1px}
+.notes{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.note{padding:1px 9px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.empty{padding:18px 14px;color:var(--muted);text-align:center}
+.cempty{border-style:dashed;box-shadow:none}
+.none{padding:22px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);text-align:center;background:var(--surface)}
+
+/* rail */
+.cal{padding:12px 14px 16px}
+.cal .dow,.cal .cells{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .dow span{text-align:center;font-size:12px;color:var(--muted);padding:4px 0}
+.cal button{font:inherit;position:relative;height:44px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0}
+.cal button:hover{background:var(--surface-2)}
+.cal button.inwin{background:var(--brand-soft)}
+.cal button.is-today{border-color:var(--brand);font-weight:700}
+.cal button.blank{visibility:hidden}
+.cal .n{font-size:13px;line-height:1.1}
+.cal .c{font-size:11px;font-weight:700;color:var(--brand-ink);background:var(--brand);border-radius:999px;min-width:18px;padding:0 5px;line-height:16px}
+.cal .c.z{background:transparent;color:var(--muted);font-weight:500}
+.legend{padding:12px 18px 16px;display:flex;flex-direction:column;gap:8px}
+.legend .row{display:flex;align-items:center;gap:8px;font-size:13px}
+.sw{width:18px;height:12px;border-radius:3px;background:var(--pb);border:2px solid var(--pc);flex:none}
+.sw.dash{border-style:dashed}
+.howto{padding:12px 18px 16px;color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.howto p{margin:0}
+.foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;color:var(--muted);font-size:12.5px;padding:6px 2px}
+
+@media (max-width:1060px){
+  .grid{grid-template-columns:minmax(0,1fr)} .rail{position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .days,.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .cgrid{grid-template-columns:minmax(0,1fr)}
+  .hero{grid-template-columns:1fr;padding:18px} .hero svg{display:none}
+}
+@media (max-width:420px){
+  .days,.kpis{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){ .day{transition:border-color .15s} }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <span class="logo">SHIPPING SMT</span>
+      <h1>แผนโหลดตู้คอนเทนเนอร์ ย้อนหลัง วันนี้ และวันพรุ่งนี้</h1>
+      <p class="sub" id="range">กำลังโหลด…</p>
+      <div class="chips">
+        <span class="chip">ไฟล์ <b>Container Loading Schedule of Dec 2026</b></span>
+        <span class="chip"><b>Rev.01</b> (Pending)</span>
+        <span class="chip">ไฟล์ลงวันที่ <b>25 พ.ย. 2569</b></span>
+      </div>
+    </div>
+    <svg viewBox="0 0 150 96" role="img" aria-label="กองตู้คอนเทนเนอร์">
+      <rect x="4" y="82" width="142" height="6" rx="3" fill="var(--line)"/>
+      <g stroke="var(--surface)" stroke-width="1.5">
+        <rect x="14" y="58" width="58" height="22" rx="3" fill="var(--tokyo)"/>
+        <rect x="76" y="58" width="58" height="22" rx="3" fill="var(--osaka)"/>
+        <rect x="14" y="34" width="58" height="22" rx="3" fill="var(--nagoya)"/>
+        <rect x="76" y="34" width="58" height="22" rx="3" fill="var(--brand)"/>
+        <rect x="45" y="10" width="58" height="22" rx="3" fill="var(--hakata)"/>
+      </g>
+      <g stroke="var(--surface)" stroke-width="1" opacity=".55">
+        <path d="M24 60v18M34 60v18M44 60v18M54 60v18M64 60v18M86 60v18M96 60v18M106 60v18M116 60v18M126 60v18M24 36v18M34 36v18M44 36v18M54 36v18M64 36v18M86 36v18M96 36v18M106 36v18M116 36v18M126 36v18M55 12v18M65 12v18M75 12v18M85 12v18M95 12v18"/>
+      </g>
+    </svg>
+  </header>
+
+  <div class="alert" role="note">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16.5v.01"/></svg>
+    <div><b>นี่คือแผน ไม่ใช่ยอดโหลดจริง</b> ตัวเลขทั้งหมดมาจากไฟล์ Rev.01 ซึ่งมีการ revise ทุกวัน หน้านี้ใช้ดูภาพรวมจำนวนตู้ และรายการสินค้าของแต่ละวันเท่านั้น</div>
+  </div>
+
+  <section class="kpis" id="kpis" aria-label="สรุปตลอดช่วงที่แสดง"></section>
+
+  <div class="grid">
+    <div class="main">
+      <section aria-label="จำนวนตู้ต่อวัน">
+        <div class="days" id="days"></div>
+      </section>
+      <div id="detail" class="main"></div>
+    </div>
+    <aside class="rail">
+      <section class="card" aria-label="ปฏิทิน">
+        <div class="card-h"><h2>ปฏิทินโหลดตู้ ธ.ค. 2569</h2><button class="btn" id="todayBtn" type="button" hidden>กลับมาวันนี้</button></div>
+        <div class="cal"><div class="dow" id="dow"></div><div class="cells" id="cells"></div></div>
+        <p class="howto" style="padding-top:0">ตัวเลขในช่องวันที่ = จำนวนตู้ที่มีสินค้าในแผน กดวันที่เพื่อดูช่วงรอบวันนั้น</p>
+      </section>
+      <section class="card" aria-label="สีท่าเรือ">
+        <div class="card-h"><h2>สีของท่าเรือ</h2></div>
+        <div class="legend">
+          <div class="row p-tokyo"><span class="sw"></span>Tokyo</div>
+          <div class="row p-osaka"><span class="sw"></span>Osaka</div>
+          <div class="row p-nagoya"><span class="sw"></span>Nagoya</div>
+          <div class="row p-hakata"><span class="sw"></span>Hakata</div>
+          <div class="row p-unk"><span class="sw"></span>ไม่ระบุท่าในไฟล์</div>
+        </div>
+      </section>
+      <section class="card" aria-label="วิธีนับ">
+        <div class="card-h"><h2>วิธีนับและที่มาของข้อมูล</h2></div>
+        <div class="howto">
+          <p><b>ตู้ที่นับ</b> คือ Container 1 ถึง 4 ที่มีรายการสินค้าในชีต Schedule ไม่นับแถวพาเลท (MP0054-01 และ Rental pallet) และไม่รวมตู้ขวด TPAC (Container 5)</p>
+          <p><b>ท่าเรือ</b> อ่านจากสีของช่องตามคำอธิบายสีท้ายชีต Schedule</p>
+          <p><b>Domestic</b> คือคอลัมน์ Domestic ONLY ไม่ใช่ตู้ และไม่มีท่าเรือ</p>
+          <p><b>ปรับแก้</b> คือตัวอักษรสีแดงในไฟล์ ซึ่งไฟล์ระบุว่า Adjust or Modify</p>
+          <p>ตู้สินค้า 1 ถึง 4 ธ.ค. รวม 10 ตู้ (Tokyo 3, Osaka 6, Nagoya 1) ตรงกับสรุป Rev.01 ในชีต Q'ty of Conn.</p>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="foot">
+    <span>กล่อง = ช่อง Case ในไฟล์ จำนวนชิ้น = ช่อง Q'TY ในไฟล์</span>
+    <span class="logo">Creator : Sitthitas</span>
+  </footer>
+</div>
+
+<script>
+const DATA = {"2026-12-01":{"containers":[{"id":"C1","name":"Container 1","port":null,"src":"color","items":[],"note":["Move to 02-Dec"]},{"id":"C2","name":"Container 2","port":"TOKYO","src":"color","items":[{"r":10,"code":"25964","name":"arau.Baby Fragrance Free 1,300ml","std":"1,300mlP","case":624,"qty":3744,"mod":false},{"r":11,"code":"30929","name":"Yashinomi 500mlB (Pump)","std":"500mlB (Pump)","case":180,"qty":2700,"mod":false},{"r":12,"code":"32263","name":"Y.Toniwan Detergent","std":"2.7L","case":162,"qty":486,"mod":false},{"r":13,"code":"32366","name":"Neutral Detergent N-1","std":"5kg","case":190,"qty":570,"mod":false},{"r":14,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":30,"qty":90,"mod":false},{"r":15,"code":"32378 (69225)","name":"Neutral Detergent N-11*","std":"5kg","case":340,"qty":1020,"mod":false},{"r":16,"code":"32379","name":"Neutral Detergent N-3","std":"5kg","case":270,"qty":810,"mod":false}],"note":[]}],"domestic":null,"notes":{"C1":["Move to 02-Dec"]}},"2026-12-02":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":21,"code":"23424","name":"Shavonet P-5","std":"400ml","case":216,"qty":4320,"mod":true},{"r":22,"code":"50150","name":"Shavonet UM","std":"2.7L","case":270,"qty":810,"mod":true},{"r":23,"code":"23853","name":"Hand Soap H-3","std":"5kg","case":60,"qty":180,"mod":true},{"r":24,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":1010,"qty":3030,"mod":true}],"note":["From 01-Dec"]},{"id":"C2","name":"Container 2","port":"TOKYO","src":"color","items":[{"r":21,"code":"23424","name":"Shavonet P-5","std":"400ml","case":144,"qty":2880,"mod":false},{"r":22,"code":"50150","name":"Shavonet UM","std":"2.7L","case":270,"qty":810,"mod":false},{"r":23,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":390,"qty":1170,"mod":false},{"r":24,"code":"23854","name":"Hand Soap H-3","std":"18Kg","case":768,"qty":768,"mod":false}],"note":[]}],"domestic":{"items":[{"r":21,"code":"S56017","name":"Smart San Foaming Degreaser  G-1","std":"5Kg","case":905,"qty":2715,"mod":true},{"r":22,"code":"S56018","name":"Smart San Degreaser  G-2","std":"5Kg","case":100,"qty":300,"mod":true},{"r":23,"code":"S56014","name":"Smart San Neutral Detergent  N-1","std":"5Kg","case":100,"qty":300,"mod":true},{"r":24,"code":"S56012","name":"Smart San Hand Soap  H-1","std":"5Kg","case":225,"qty":675,"mod":true},{"r":27,"code":"S85801","name":"Alcohol Sanitizer S-1 5L","std":"5L","case":93,"qty":279,"mod":true}],"note":["From 30-Nov"]},"notes":{"C1":["From 01-Dec"],"DOM":["From 30-Nov"]}},"2026-12-03":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":30,"code":"23853","name":"Hand Soap H-3","std":"5kg","case":560,"qty":1680,"mod":false},{"r":31,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":840,"qty":2520,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":30,"code":"32378 (69225)","name":"Neutral Detergent N-11*","std":"5kg","case":1240,"qty":3720,"mod":false},{"r":31,"code":"30794","name":"New 3S (OTOR) 18Kg","std":"18Kg","case":192,"qty":192,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"TOKYO","src":"color","items":[{"r":30,"code":"30925","name":"Yashinomi  2L","std":"2L","case":864,"qty":5184,"mod":false},{"r":31,"code":"32379","name":"Neutral Detergent N-3","std":"5kg","case":280,"qty":840,"mod":false},{"r":32,"code":"32378 (69225)","name":"Neutral Detergent N-11*","std":"5kg","case":40,"qty":120,"mod":false}],"note":[]}],"domestic":{"items":[{"r":30,"code":"S85751","name":"Saraya Foaming Hand Soap(G.Apple) 1.2L","std":"1.2L","case":250,"qty":2000,"mod":true},{"r":31,"code":"S56069","name":"Smart San Detergent N-2 (TH)","std":"5Kg","case":210,"qty":630,"mod":true},{"r":32,"code":"S30936-T","name":"Yashinomi 480ml","std":"480mlP","case":240,"qty":5760,"mod":true},{"r":34,"code":"S85801","name":"Alcohol Sanitizer S-1 5L","std":"5L","case":96,"qty":288,"mod":true}],"note":[]},"notes":{}},"2026-12-04":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":37,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":790,"qty":2370,"mod":false},{"r":38,"code":"23854","name":"Hand Soap H-3","std":"18Kg","case":624,"qty":624,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":37,"code":"32378 (69225)","name":"Neutral Detergent N-11*","std":"5kg","case":1070,"qty":3210,"mod":false},{"r":38,"code":"49710","name":"PS-3  ORI","std":"5kg","case":250,"qty":750,"mod":false},{"r":39,"code":"31733","name":"5xConc. (OTOR) 10Kg","std":"10Kg","case":68,"qty":68,"mod":false},{"r":40,"code":"32367","name":"Neutral Detergent N-1","std":"10Kg","case":32,"qty":32,"mod":false},{"r":41,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":60,"qty":60,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"OSAKA","src":"color","items":[{"r":37,"code":"26187","name":"arau.Laundry Soap Pink 1L","std":"1LP","case":432,"qty":5184,"mod":false},{"r":38,"code":"25964","name":"arau.Baby Fragrance Free 1,300ml","std":"1,300mlP","case":1008,"qty":6048,"mod":false},{"r":39,"code":"30925","name":"Yashinomi  2L","std":"2L","case":189,"qty":1134,"mod":false}],"note":[]},{"id":"C4","name":"Container 4","port":"NAGOYA","src":"color","items":[{"r":37,"code":"25925","name":"arau.Baby Fragrance Free","std":"2,060mlP","case":450,"qty":2700,"mod":false},{"r":38,"code":"26187","name":"arau.Laundry Soap Pink 1L","std":"1LP","case":396,"qty":4752,"mod":false},{"r":39,"code":"25964","name":"arau.Baby Fragrance Free 1,300ml","std":"1,300mlP","case":432,"qty":2592,"mod":false},{"r":40,"code":"30925","name":"Yashinomi  2L","std":"2L","case":135,"qty":810,"mod":false}],"note":[]}],"domestic":{"items":[{"r":37,"code":"S56073","name":"Smart San Sanitizing J-1 (TH)","std":"5Kg","case":230,"qty":690,"mod":true},{"r":38,"code":"S26187-T","name":"arau.Laundry Soap Pink","std":"1L x 12P","case":100,"qty":1200,"mod":true},{"r":39,"code":"S56069","name":"Smart San Detergent N-2 (TH)","std":"5Kg","case":240,"qty":720,"mod":true},{"r":40,"code":"S30936-T","name":"Yashinomi 480ml","std":"480mlP","case":35,"qty":840,"mod":true},{"r":42,"code":"S85801","name":"Alcohol Sanitizer S-1 5L","std":"5L","case":96,"qty":288,"mod":true}],"note":[]},"notes":{}},"2026-12-05":{"containers":[],"domestic":null,"notes":{}},"2026-12-06":{"containers":[],"domestic":null,"notes":{}},"2026-12-07":{"containers":[],"domestic":null,"notes":{}},"2026-12-08":{"containers":[{"id":"C1","name":"Container 1","port":"TOKYO","src":"color","items":[{"r":76,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":560,"qty":1680,"mod":false},{"r":77,"code":"23854","name":"Hand Soap H-3","std":"18Kg","case":816,"qty":816,"mod":false}],"note":[]}],"domestic":{"items":[{"r":76,"code":"S56067","name":"Smart San Hand Soap H-1 (TH)","std":"5Kg","case":240,"qty":720,"mod":true},{"r":77,"code":"S56072","name":"Smart San Degreaser G-2 (TH)","std":"5Kg","case":120,"qty":360,"mod":true},{"r":78,"code":"S56079TH","name":"SMS Degreaser G-2 (TH) 18Kg","std":"18Kg","case":150,"qty":150,"mod":true},{"r":80,"code":"S56017","name":"Smart San Foaming Degreaser  G-1","std":"5Kg","case":200,"qty":600,"mod":true},{"r":81,"code":"S56018","name":"Smart San Degreaser  G-2","std":"5Kg","case":190,"qty":570,"mod":true},{"r":82,"code":"S56015","name":"Smart San Neutral Detergent  N-2","std":"5Kg","case":150,"qty":450,"mod":true},{"r":83,"code":"S56014","name":"Smart San Neutral Detergent  N-1","std":"5Kg","case":180,"qty":540,"mod":true},{"r":84,"code":"S56012","name":"Smart San Hand Soap  H-1","std":"5Kg","case":180,"qty":540,"mod":true},{"r":86,"code":"S85801","name":"Alcohol Sanitizer S-1 5L","std":"5L","case":96,"qty":288,"mod":true}],"note":[]},"notes":{}},"2026-12-09":{"containers":[{"id":"C1","name":"Container 1","port":"TOKYO","src":"color","items":[{"r":89,"code":"23853","name":"Hand Soap H-3","std":"5kg","case":1160,"qty":3480,"mod":false},{"r":90,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":240,"qty":720,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":89,"code":"25925","name":"arau.Baby Fragrance Free","std":"2,060mlP","case":450,"qty":2700,"mod":false},{"r":90,"code":"26187","name":"arau.Laundry Soap Pink 1L","std":"1LP","case":900,"qty":10800,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"OSAKA","src":"color","items":[{"r":89,"code":"26187","name":"arau.Laundry Soap Pink 1L","std":"1LP","case":396,"qty":4752,"mod":false},{"r":90,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":870,"qty":5220,"mod":false}],"note":[]}],"domestic":{"items":[{"r":89,"code":"S56240","name":"Automatic Dishwasher Detergent D-9  6Kg","std":"6Kg","case":212,"qty":636,"mod":true},{"r":90,"code":"S56069","name":"Smart San Detergent N-2 (TH)","std":"5Kg","case":100,"qty":300,"mod":true},{"r":91,"code":"S26186-T","name":"arau.Laundry Soap Pink","std":"1.2LB","case":100,"qty":800,"mod":true}],"note":[]},"notes":{}},"2026-12-10":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":95,"code":"30830","name":"Yashinomi","std":"3Kg","case":162,"qty":486,"mod":false},{"r":96,"code":"32366","name":"Neutral Detergent N-1","std":"5kg","case":470,"qty":1410,"mod":true},{"r":97,"code":"32378 (69225)","name":"Neutral Detergent N-11*","std":"5kg","case":800,"qty":2400,"mod":false},{"r":98,"code":"30794","name":"New 3S (OTOR) 18Kg","std":"18Kg","case":36,"qty":36,"mod":true},{"r":99,"code":"31037","name":"Yashinomi Special (OTOR) 18Kg","std":"18Kg","case":1,"qty":1,"mod":true},{"r":100,"code":"51277","name":"Floor Cleaner (OTOR) 18Kg","std":"18Kg","case":11,"qty":11,"mod":true}],"note":[]},{"id":"C2","name":"Container 2","port":"TOKYO","src":"color","items":[{"r":95,"code":"25925","name":"arau.Baby Fragrance Free","std":"2,060mlP","case":375,"qty":2250,"mod":false},{"r":96,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":825,"qty":4950,"mod":false}],"note":[]}],"domestic":null,"notes":{}},"2026-12-11":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":105,"code":"32383","name":"Foaming Degreaser G-1","std":"5kg","case":280,"qty":840,"mod":false},{"r":106,"code":"32393","name":"Degreaser G-10","std":"5kg","case":520,"qty":1560,"mod":false},{"r":107,"code":"32402","name":"Degreaser G-11","std":"5kg","case":600,"qty":1800,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":105,"code":"32400","name":"Foaming Degreaser G-9","std":"5kg","case":840,"qty":2520,"mod":false},{"r":106,"code":"32402","name":"Degreaser G-11","std":"5kg","case":560,"qty":1680,"mod":false},{"r":111,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":630,"qty":3780,"mod":false},{"r":112,"code":"26100","name":"Happy Elephant Laundry Renewal","std":"540ml","case":608,"qty":12160,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"TOKYO","src":"color","items":[{"r":105,"code":"32383","name":"Foaming Degreaser G-1","std":"5kg","case":240,"qty":720,"mod":false},{"r":106,"code":"32393","name":"Degreaser G-10","std":"5kg","case":520,"qty":1560,"mod":false},{"r":107,"code":"32400","name":"Foaming Degreaser G-9","std":"5kg","case":30,"qty":90,"mod":false},{"r":108,"code":"32402","name":"Degreaser G-11","std":"5kg","case":610,"qty":1830,"mod":false}],"note":[]},{"id":"C4","name":"Container 4","port":"TOKYO","src":"color","items":[{"r":105,"code":"25925","name":"arau.Baby Fragrance Free","std":"2,060mlP","case":540,"qty":3240,"mod":false},{"r":106,"code":"32366","name":"Neutral Detergent N-1","std":"5kg","case":460,"qty":1380,"mod":false},{"r":107,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":800,"qty":800,"mod":false}],"note":[]}],"domestic":{"items":[{"r":105,"code":"S56242","name":"Rinse Agent DR-9  5Kg","std":"5Kg","case":120,"qty":360,"mod":true},{"r":106,"code":"S56071","name":"Smart San Foaming Degreaser G-1 (TH)","std":"5Kg","case":480,"qty":1440,"mod":true},{"r":110,"code":"S85801","name":"Alcohol Sanitizer S-1 5L","std":"5L","case":96,"qty":288,"mod":true}],"note":[]},"notes":{}},"2026-12-12":{"containers":[{"id":"C1","name":"Container 1","port":"TOKYO","src":"color","items":[{"r":117,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":900,"qty":2700,"mod":false},{"r":118,"code":"23269","name":"Shavonet UM P-5 (OTOR) 18Kg","std":"18Kg","case":528,"qty":528,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":117,"code":"32378 (69225)","name":"Neutral Detergent N-11*","std":"5kg","case":290,"qty":870,"mod":false},{"r":118,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":280,"qty":840,"mod":false},{"r":119,"code":"31733","name":"5xConc. (OTOR) 10Kg","std":"10Kg","case":62,"qty":62,"mod":false},{"r":120,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":1378,"qty":1378,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"TOKYO","src":"color","items":[{"r":117,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":900,"qty":5400,"mod":false},{"r":118,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":400,"qty":1200,"mod":false}],"note":[]},{"id":"C4","name":"Container 4","port":"TOKYO","src":"color","items":[{"r":117,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":630,"qty":3780,"mod":false},{"r":118,"code":"26100","name":"Happy Elephant Laundry Renewal","std":"540ml","case":608,"qty":12160,"mod":false}],"note":[]}],"domestic":null,"notes":{}},"2026-12-13":{"containers":[],"domestic":null,"notes":{}},"2026-12-14":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":136,"code":"32378 (69225)","name":"Neutral Detergent N-11*","std":"5kg","case":413,"qty":1239,"mod":true},{"r":137,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":257,"qty":771,"mod":true},{"r":138,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":1280,"qty":1280,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":136,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":1200,"qty":7200,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"TOKYO","src":"color","items":[{"r":136,"code":"26147","name":"Happy Elephant Laundry 500ml 3Pack","std":"500ml 3P","case":320,"qty":1920,"mod":false},{"r":137,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":600,"qty":3600,"mod":false},{"r":138,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":360,"qty":1080,"mod":false},{"r":139,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":80,"qty":80,"mod":false}],"note":[]}],"domestic":{"items":[{"r":136,"code":"S56025-P","name":"Smart san Antibacterial Foaming Soap\n*SIT supply Label (refer Q14-0008)","std":"3L","case":1080,"qty":3240,"mod":true},{"r":139,"code":"S85809","name":"Saraya Toilet Seat Sanitizer 5L","std":"5L","case":141,"qty":423,"mod":true}],"note":[]},"notes":{}},"2026-12-15":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":144,"code":"30831","name":"Shavonet UM","std":"3Kg","case":181,"qty":543,"mod":false},{"r":145,"code":"50150","name":"Shavonet UM","std":"2.7L","case":35,"qty":105,"mod":false},{"r":146,"code":"23853","name":"Hand Soap H-3","std":"5kg","case":460,"qty":1380,"mod":false},{"r":147,"code":"30828","name":"Shavonet UM P-5","std":"5kg","case":540,"qty":1620,"mod":false},{"r":148,"code":"23269","name":"Shavonet UM P-5 (OTOR) 18Kg","std":"18Kg","case":336,"qty":336,"mod":false}],"note":[]}],"domestic":null,"notes":{}},"2026-12-16":{"containers":[{"id":"C1","name":"Container 1","port":"TOKYO","src":"color","items":[{"r":153,"code":"30831","name":"Shavonet UM","std":"3Kg","case":300,"qty":900,"mod":false},{"r":154,"code":"30832","name":"Shavonet Soap","std":"3Kg","case":127,"qty":381,"mod":false},{"r":155,"code":"50150","name":"Shavonet UM","std":"2.7L","case":59,"qty":177,"mod":false},{"r":156,"code":"23327","name":"Shavonet UM+cup for IYG","std":"5kg","case":520,"qty":1560,"mod":false},{"r":157,"code":"23853","name":"Hand Soap H-3","std":"5kg","case":260,"qty":780,"mod":false},{"r":158,"code":"30827","name":"Shavonet P-5","std":"5kg","case":350,"qty":1050,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":153,"code":"25890","name":"arau.Baby Laundry Soap 2,060mlP","std":"2,060mlP","case":600,"qty":3600,"mod":false},{"r":154,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":600,"qty":3600,"mod":false}],"note":[]}],"domestic":null,"notes":{}},"2026-12-17":{"containers":[{"id":"C1","name":"Container 1","port":"TOKYO","src":"color","items":[{"r":163,"code":"25890","name":"arau.Baby Laundry Soap 2,060mlP","std":"2,060mlP","case":521,"qty":3126,"mod":false},{"r":164,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":469,"qty":2814,"mod":false},{"r":165,"code":"32368","name":"Neutral Detergent N-7","std":"5kg","case":100,"qty":300,"mod":false},{"r":166,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":180,"qty":540,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"TOKYO","src":"color","items":[{"r":163,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":395,"qty":1185,"mod":false},{"r":164,"code":"32378","name":"Neutral Detergent N-11","std":"5kg","case":320,"qty":960,"mod":false},{"r":165,"code":"32379","name":"Neutral Detergent N-3","std":"5kg","case":55,"qty":165,"mod":false},{"r":166,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":1120,"qty":1120,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":null,"src":"color","items":[{"r":163,"code":"26188","name":"arau.Laundry Soap Pink 2L","std":"2L","case":480,"qty":2880,"mod":true},{"r":164,"code":"25890","name":"arau.Baby Laundry Soap 2,060mlP","std":"2,060mlP","case":75,"qty":450,"mod":true},{"r":165,"code":"25925","name":"arau.Baby Fragrance Free","std":"2,060mlP","case":105,"qty":630,"mod":false},{"r":166,"code":"25889","name":"arau.Baby Laundry Soap 1,300mlP","std":"1,300mlP","case":96,"qty":576,"mod":false},{"r":167,"code":"25964","name":"arau.Baby Fragrance Free 1,300ml","std":"1,300mlP","case":48,"qty":288,"mod":false},{"r":168,"code":"26187","name":"arau.Laundry Soap Pink 1L","std":"1LP","case":432,"qty":5184,"mod":false},{"r":169,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":80,"qty":240,"mod":false},{"r":170,"code":"31733","name":"5xConc. (OTOR) 10Kg","std":"10Kg","case":80,"qty":80,"mod":false}],"note":[]}],"domestic":{"items":[{"r":163,"code":"S56012","name":"Smart San Hand Soap  H-1","std":"5Kg","case":480,"qty":1440,"mod":true},{"r":164,"code":"S56048","name":"Saraya Foaming Hand Soap (G.Apple)","std":"5Kg","case":15,"qty":45,"mod":true}],"note":[]},"notes":{}},"2026-12-18":{"containers":[{"id":"C1","name":"Container 1","port":"TOKYO","src":"color","items":[{"r":175,"code":"32400","name":"Foaming Degreaser G-9","std":"5kg","case":730,"qty":2190,"mod":false},{"r":176,"code":"32402","name":"Degreaser G-11","std":"5kg","case":134,"qty":402,"mod":false},{"r":177,"code":"51316","name":"Degreaser IYG","std":"5kg","case":536,"qty":1608,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":175,"code":"30831","name":"Shavonet UM","std":"3Kg","case":37,"qty":111,"mod":false},{"r":176,"code":"30832","name":"Shavonet Soap","std":"3Kg","case":125,"qty":375,"mod":false},{"r":177,"code":"23853","name":"Hand Soap H-3","std":"5kg","case":280,"qty":840,"mod":false},{"r":178,"code":"30827","name":"Shavonet P-5","std":"5kg","case":1030,"qty":3090,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"OSAKA","src":"color","items":[{"r":175,"code":"32366","name":"Neutral Detergent N-1","std":"5kg","case":40,"qty":120,"mod":false},{"r":176,"code":"32368","name":"Neutral Detergent N-7","std":"5kg","case":300,"qty":900,"mod":false},{"r":177,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":453,"qty":1359,"mod":false},{"r":178,"code":"32376","name":"Neutral Detergent N-10","std":"5kg","case":101,"qty":303,"mod":false},{"r":179,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":346,"qty":1038,"mod":false},{"r":180,"code":"32367","name":"Neutral Detergent N-1","std":"10Kg","case":320,"qty":320,"mod":false}],"note":[]},{"id":"C4","name":"Container 4","port":"OSAKA","src":"color","items":[{"r":175,"code":"32379","name":"Neutral Detergent N-3","std":"5kg","case":1400,"qty":4200,"mod":false}],"note":[]}],"domestic":null,"notes":{}},"2026-12-19":{"containers":[],"domestic":null,"notes":{}},"2026-12-20":{"containers":[],"domestic":null,"notes":{}},"2026-12-21":{"containers":[{"id":"C1","name":"Container 1","port":"HAKATA","src":"color","items":[{"r":205,"code":"30929","name":"Yashinomi 500mlB (Pump)","std":"500mlB (Pump)","case":240,"qty":3600,"mod":false},{"r":206,"code":"26100","name":"Happy Elephant Laundry Renewal","std":"540ml","case":64,"qty":1280,"mod":false},{"r":207,"code":"26187","name":"arau.Laundry Soap Pink 1L","std":"1LP","case":180,"qty":2160,"mod":false},{"r":208,"code":"25890","name":"arau.Baby Laundry Soap 2,060mlP","std":"2,060mlP","case":150,"qty":900,"mod":false},{"r":209,"code":"25925","name":"arau.Baby Fragrance Free","std":"2,060mlP","case":300,"qty":1800,"mod":false},{"r":210,"code":"25889","name":"arau.Baby Laundry Soap 1,300mlP","std":"1,300mlP","case":240,"qty":1440,"mod":false},{"r":211,"code":"25964","name":"arau.Baby Fragrance Free 1,300ml","std":"1,300mlP","case":96,"qty":576,"mod":false},{"r":212,"code":"30925","name":"Yashinomi  2L","std":"2L","case":27,"qty":162,"mod":false},{"r":213,"code":"32366","name":"Neutral Detergent N-1","std":"5kg","case":40,"qty":120,"mod":false},{"r":214,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":80,"qty":240,"mod":false},{"r":215,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":80,"qty":240,"mod":false},{"r":216,"code":"32367","name":"Neutral Detergent N-1","std":"10Kg","case":80,"qty":80,"mod":false}],"note":[]}],"domestic":null,"notes":{}},"2026-12-22":{"containers":[{"id":"C1","name":"Container 1","port":"TOKYO","src":"color","items":[{"r":221,"code":"23853","name":"Hand Soap H-3","std":"5kg","case":20,"qty":60,"mod":false},{"r":222,"code":"30827","name":"Shavonet P-5","std":"5kg","case":1380,"qty":4140,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"TOKYO","src":"color","items":[{"r":221,"code":"32368","name":"Neutral Detergent N-7","std":"5kg","case":110,"qty":330,"mod":false},{"r":222,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":70,"qty":210,"mod":false},{"r":223,"code":"51393","name":"Griddle Cleaner","std":"6kg","case":140,"qty":420,"mod":false},{"r":224,"code":"32379","name":"Neutral Detergent N-3","std":"5kg","case":230,"qty":690,"mod":false},{"r":225,"code":"32363","name":"Towel Cleaner J-6","std":"10Kg","case":150,"qty":150,"mod":false},{"r":226,"code":"32367","name":"Neutral Detergent N-1","std":"10Kg","case":855,"qty":855,"mod":false},{"r":227,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":435,"qty":435,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"TOKYO","src":"color","items":[{"r":221,"code":"49913","name":"Natural Laundry Detergent AE  720mlP","std":"720mlP","case":1043,"qty":12516,"mod":false}],"note":[]},{"id":"C4","name":"Container 4","port":"NAGOYA","src":"color","items":[{"r":221,"code":"30929","name":"Yashinomi 500mlB (Pump)","std":"500mlB (Pump)","case":180,"qty":2700,"mod":false},{"r":222,"code":"26100","name":"Happy Elephant Laundry Renewal","std":"540ml","case":96,"qty":1920,"mod":false},{"r":223,"code":"25890","name":"arau.Baby Laundry Soap 2,060mlP","std":"2,060mlP","case":330,"qty":1980,"mod":false},{"r":224,"code":"25889","name":"arau.Baby Laundry Soap 1,300mlP","std":"1,300mlP","case":336,"qty":2016,"mod":false},{"r":225,"code":"32362","name":"Towel Cleaner J-6","std":"5kg","case":40,"qty":120,"mod":false},{"r":226,"code":"32366","name":"Neutral Detergent N-1","std":"5kg","case":80,"qty":240,"mod":false},{"r":227,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":240,"qty":720,"mod":false},{"r":228,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":280,"qty":840,"mod":false}],"note":[]}],"domestic":{"items":[{"r":221,"code":"S56018","name":"Smart San Degreaser  G-2","std":"5Kg","case":450,"qty":1350,"mod":true},{"r":222,"code":"S56017","name":"Smart San Foaming Degreaser  G-1","std":"5Kg","case":430,"qty":1290,"mod":true},{"r":223,"code":"S56012","name":"Smart San Hand Soap  H-1","std":"5Kg","case":200,"qty":600,"mod":true},{"r":224,"code":"S56048","name":"Saraya Foaming Hand Soap (G.Apple)","std":"5Kg","case":250,"qty":750,"mod":true}],"note":[]},"notes":{}},"2026-12-23":{"containers":[{"id":"C1","name":"Container 1","port":"OSAKA","src":"color","items":[{"r":233,"code":"32362","name":"Towel Cleaner J-6","std":"5kg","case":100,"qty":300,"mod":false},{"r":234,"code":"32379","name":"Neutral Detergent N-3","std":"5kg","case":160,"qty":480,"mod":false},{"r":235,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":752,"qty":2256,"mod":true},{"r":236,"code":"51393","name":"Griddle Cleaner","std":"6kg","case":50,"qty":150,"mod":false},{"r":237,"code":"51702","name":"Saraya Laundry Detergent Hyper Conc. 5L","std":"5L","case":18,"qty":54,"mod":true},{"r":238,"code":"32363","name":"Towel Cleaner J-6","std":"10Kg","case":201,"qty":201,"mod":false},{"r":239,"code":"32380","name":"Neutral Detergent N-3","std":"10Kg","case":439,"qty":439,"mod":false}],"note":[]},{"id":"C2","name":"Container 2","port":"OSAKA","src":"color","items":[{"r":233,"code":"25890","name":"arau.Baby Laundry Soap 2,060mlP","std":"2,060mlP","case":60,"qty":360,"mod":false},{"r":234,"code":"30929","name":"Yashinomi 500mlB (Pump)","std":"500mlB (Pump)","case":300,"qty":4500,"mod":false},{"r":235,"code":"25889","name":"arau.Baby Laundry Soap 1,300mlP","std":"1,300mlP","case":1442,"qty":8652,"mod":false},{"r":236,"code":"25964","name":"arau.Baby Fragrance Free 1,300ml","std":"1,300mlP","case":46,"qty":276,"mod":false},{"r":237,"code":"32263","name":"Y.Toniwan Detergent","std":"2.7L","case":108,"qty":324,"mod":false}],"note":[]},{"id":"C3","name":"Container 3","port":"TOKYO","src":"color","items":[{"r":233,"code":"32362","name":"Towel Cleaner J-6","std":"5kg","case":115,"qty":345,"mod":false},{"r":234,"code":"32379","name":"Neutral Detergent N-3","std":"5kg","case":725,"qty":2175,"mod":false},{"r":235,"code":"32373","name":"Neutral Detergent N-8","std":"5kg","case":326,"qty":978,"mod":false},{"r":236,"code":"32376","name":"Neutral Detergent N-10","std":"5kg","case":154,"qty":462,"mod":false},{"r":237,"code":"32367","name":"Neutral Detergent N-1","std":"10Kg","case":160,"qty":160,"mod":false}],"note":[]},{"id":"C4","name":"Container 4","port":"TOKYO","src":"color","items":[{"r":233,"code":"25889","name":"arau.Baby Laundry Soap 1,300mlP","std":"1,300mlP","case":1248,"qty":7488,"mod":false},{"r":234,"code":"26147","name":"Happy Elephant Laundry 500ml 3Pack","std":"500ml 3P","case":64,"qty":384,"mod":false},{"r":235,"code":"30929","name":"Yashinomi 500mlB (Pump)","std":"500mlB (Pump)","case":480,"qty":7200,"mod":false},{"r":236,"code":"32263","name":"Y.Toniwan Detergent","std":"2.7L","case":140,"qty":420,"mod":false},{"r":237,"code":"30830","name":"Yashinomi","std":"3Kg","case":76,"qty":228,"mod":false}],"note":[]}],"domestic":null,"notes":{}},"2026-12-24":{"containers":[],"domestic":null,"notes":{}},"2026-12-25":{"containers":[],"domestic":null,"notes":{}},"2026-12-26":{"containers":[],"domestic":null,"notes":{}},"2026-12-27":{"containers":[],"domestic":null,"notes":{}},"2026-12-28":{"containers":[],"domestic":null,"notes":{}},"2026-12-29":{"containers":[],"domestic":null,"notes":{}},"2026-12-30":{"containers":[],"domestic":null,"notes":{}},"2026-12-31":{"containers":[],"domestic":null,"notes":{}}};
+const WD=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const WDS=['อา','จ','อ','พ','พฤ','ศ','ส'];
+const MO=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const PORT={TOKYO:['Tokyo','p-tokyo'],OSAKA:['Osaka','p-osaka'],NAGOYA:['Nagoya','p-nagoya'],HAKATA:['Hakata','p-hakata']};
+const FIRST='2026-12-01', LAST='2026-12-31', FALLBACK='2026-12-03';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('en-US');
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const iso=d=>d.toISOString().slice(0,10);
+const add=(s,n)=>{const d=parse(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const dnum=s=>parse(s).getUTCDate();
+const dlabel=s=>{const d=parse(s);return d.getUTCDate()+' '+MO[d.getUTCMonth()]};
+const dfull=s=>{const d=parse(s);return d.getUTCDate()+' '+MO[d.getUTCMonth()]+' '+(d.getUTCFullYear()+543)};
+const wday=s=>WD[parse(s).getUTCDay()];
+function bkkToday(){try{return new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})}catch(e){return FALLBACK}}
+const TODAY=bkkToday();
+const inFile=s=>s>=FIRST&&s<=LAST;
+let anchor=inFile(TODAY)?TODAY:FALLBACK;
+
+function portOf(c){return c.port&&PORT[c.port]?PORT[c.port]:['ไม่ระบุท่า','p-unk']}
+function loaded(day){return (DATA[day]?DATA[day].containers:[]).filter(c=>c.items.length>0)}
+function sums(items){return items.reduce((a,i)=>({case:a.case+i.case,qty:a.qty+i.qty}),{case:0,qty:0})}
+function dayStats(day){
+  const cs=loaded(day), rec=DATA[day];
+  const main=cs, bottle=[];
+  const ports={}; main.forEach(c=>{const p=portOf(c)[0];ports[p]=(ports[p]||0)+1});
+  const all=cs.reduce((a,c)=>{const s=sums(c.items);return {case:a.case+s.case,qty:a.qty+s.qty}},{case:0,qty:0});
+  return {cs,main,bottle,ports,total:cs.length,cases:all.case,qty:all.qty,dom:rec&&rec.domestic?rec.domestic.items.length:0};
+}
+function status(day){
+  if(day<TODAY) return ['ผ่านมาแล้ว','past','ผ่านมาแล้ว'];
+  if(day===TODAY) return ['วันนี้','today','วันนี้'];
+  if(day===add(TODAY,1)) return ['พรุ่งนี้','tmr','พรุ่งนี้'];
+  return ['ล่วงหน้า','later','ล่วงหน้า'];
+}
+function windowDays(){return [-2,-1,0,1].map(n=>add(anchor,n))}
+
+function renderRange(w){
+  const rel=anchor===TODAY?'เมื่อวานก่อน · เมื่อวาน · วันนี้ · พรุ่งนี้':'รอบวันที่ '+dfull(anchor);
+  $('range').textContent='แสดงวันที่ '+w.map(dlabel).join(', ')+' '+(parse(w[3]).getUTCFullYear()+543)+' ('+rel+')';
+}
+function renderKpis(w){
+  const st=w.map(dayStats);
+  const total=st.reduce((a,s)=>a+s.total,0), main=st.reduce((a,s)=>a+s.main.length,0), bottle=st.reduce((a,s)=>a+s.bottle.length,0), dom=st.reduce((a,s)=>a+s.dom,0);
+  const ports={}; st.forEach(s=>Object.entries(s.ports).forEach(([k,v])=>ports[k]=(ports[k]||0)+v));
+  const pc=Object.entries(ports).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const e=Object.values(PORT).find(p=>p[0]===k)||['','p-unk'];return `<span class="pchip ${e[1]}">${esc(k)} <span class="num">${v}</span></span>`}).join('');
+  const cases=st.reduce((a,s)=>a+s.cases,0);
+  const lines=st.reduce((a,s)=>a+s.cs.reduce((x,c)=>x+c.items.length,0),0);
+  $('kpis').innerHTML=
+   `<div class="kpi"><div class="l">ตู้ที่โหลดทั้งหมด (4 วัน)</div><div class="v num">${total}<small>ตู้</small></div><div class="d">Container 1 ถึง 4 ที่มีสินค้าในแผน</div></div>`+
+   `<div class="kpi"><div class="l">ตู้แยกตามท่าเรือ</div><div class="pchips" style="margin-top:4px">${pc||'<span class="d">ไม่มีตู้ในช่วงนี้</span>'}</div></div>`+
+   `<div class="kpi"><div class="l">จำนวนกล่องรวมในตู้</div><div class="v num">${fmt(cases)}<small>กล่อง</small></div><div class="d">${lines} รายการสินค้า ไม่รวม Domestic</div></div>`+
+   `<div class="kpi"><div class="l">Domestic (ไม่ใช่ตู้)</div><div class="v num">${dom}<small>รายการ</small></div><div class="d">คอลัมน์ Domestic ONLY</div></div>`;
+}
+function renderDays(w){
+  $('days').innerHTML=w.map(day=>{
+    const s=dayStats(day), [lab,cls]=status(day);
+    const boxes=s.cs.map(c=>{const p=portOf(c);return `<span class="cbox ${p[1]}" title="${esc(c.name)} · ${esc(p[0])}">C${c.id.slice(1)}</span>`}).join('');
+    const split=s.total?(s.ports&&Object.keys(s.ports).length?`${s.total} ตู้ในแผน`:''):(inFile(day)?'ไม่มีตู้ในแผน':'ไม่อยู่ในไฟล์ ธ.ค. 2569');
+    const ports=Object.entries(s.ports).map(([k,v])=>{const e=Object.values(PORT).find(p=>p[0]===k)||['','p-unk'];return `<span class="pchip ${e[1]}">${esc(k)} <span class="num">${v}</span></span>`}).join('');
+    return `<a class="day ${cls==='today'?'today':''}" href="#d-${day}" data-day="${day}">
+      <div class="dh"><div><div class="dd">${dlabel(day)}</div><div class="dw">${wday(day)}</div></div><span class="st ${cls}">${lab}</span></div>
+      <div class="big"><b class="num">${s.total}</b><span>ตู้</span></div>
+      <div class="split">${split}</div>
+      <div class="boxes">${boxes}</div>
+      <div class="pchips" style="margin-top:0">${ports}</div>
+      <div class="dfoot"><span>กล่องรวม <b class="num">${fmt(s.cases)}</b></span><span>Domestic <b class="num">${s.dom}</b> รายการ</span></div>
+    </a>`}).join('');
+}
+function table(items,showMod){
+  const t=sums(items);
+  return `<div class="scroll"><table><thead><tr><th>Item code</th><th>สินค้า</th><th class="r">กล่อง</th><th class="r">จำนวนชิ้น</th></tr></thead><tbody>`+
+    items.map(i=>`<tr><td class="code">${esc(i.code)}</td><td>${esc(i.name)}${showMod&&i.mod?'<span class="tag">ปรับแก้</span>':''}<span class="std">${esc(i.std)}</span></td><td class="r num">${fmt(i.case)}</td><td class="r num">${fmt(i.qty)}</td></tr>`).join('')+
+    `</tbody><tfoot><tr><td colspan="2">รวม ${items.length} รายการ</td><td class="r num">${fmt(t.case)}</td><td class="r num">${fmt(t.qty)}</td></tr></tfoot></table></div>`;
+}
+function notes(arr){return arr&&arr.length?`<div class="notes"><span>หมายเหตุในไฟล์:</span>${arr.map(n=>`<span class="note">${esc(n)}</span>`).join('')}</div>`:''}
+function renderDetail(w){
+  $('detail').innerHTML=w.map(day=>{
+    const s=dayStats(day), rec=DATA[day], [,cls,short]=status(day);
+    let body='';
+    if(!rec||(!rec.containers.length&&!rec.domestic)){
+      body=`<div class="none">${inFile(day)?'ไม่มีรายการโหลดในแผนของวันนี้':'วันที่นี้ไม่อยู่ในไฟล์แผนเดือน ธ.ค. 2569'}</div>`;
+    }else{
+      const cards=rec.containers.map(c=>{
+        const p=portOf(c), t=sums(c.items), srcNote='';
+        const head=`<div class="chead ${p[1]}"><div class="t">${esc(c.name)}<small>${c.items.length?c.items.length+' รายการ · '+fmt(t.case)+' กล่อง · '+fmt(t.qty)+' ชิ้น':'ไม่มีสินค้าในแผน'}${srcNote?' · '+srcNote:''}</small></div><span class="pbadge">${esc(p[0])}</span></div>`;
+        if(!c.items.length) return `<div class="ccard cempty">${head.replace('class="chead','class="chead')}<div class="empty">ไม่มีรายการสินค้าในตู้นี้ของวันนี้</div>${notes(c.note)}</div>`;
+        return `<div class="ccard">${head}${table(c.items,true)}${notes(c.note)}</div>`;
+      });
+      if(rec.domestic){
+        const d=rec.domestic, t=sums(d.items);
+        cards.push(`<div class="ccard"><div class="chead p-dom"><div class="t">Domestic ONLY<small>${d.items.length} รายการ · ${fmt(t.case)} กล่อง · ${fmt(t.qty)} ชิ้น</small></div><span class="pbadge">ในประเทศ</span></div>${d.items.length?table(d.items,false):'<div class="empty">ไม่มีรายการ</div>'}${notes(d.note)}</div>`);
+      }
+      body=`<div class="cgrid">${cards.join('')}</div>`;
+    }
+    const meta=s.total?`${s.total} ตู้ · ${fmt(s.cases)} กล่อง`+(s.dom?` · Domestic ${s.dom} รายการ`:''):(s.dom?`ไม่มีตู้ · Domestic ${s.dom} รายการ`:'ไม่มีตู้');
+    return `<section class="dayblock" id="d-${day}"><div class="dayhead"><h2>${wday(day)}ที่ ${dfull(day)}</h2><span class="st ${cls}">${short}</span><span class="meta">${meta}</span></div>${body}</section>`;
+  }).join('');
+}
+function renderCal(w){
+  $('dow').innerHTML=WDS.map(x=>`<span>${x}</span>`).join('');
+  const lead=parse(FIRST).getUTCDay(); let h='';
+  for(let i=0;i<lead;i++) h+='<button class="blank" tabindex="-1" aria-hidden="true"></button>';
+  for(let n=1;n<=31;n++){
+    const day='2026-12-'+String(n).padStart(2,'0'), c=loaded(day).length;
+    h+=`<button type="button" data-day="${day}" class="${w.includes(day)?'inwin':''} ${day===TODAY?'is-today':''}" aria-label="${dfull(day)} มี ${c} ตู้"><span class="n num">${n}</span><span class="c num ${c?'':'z'}">${c}</span></button>`;
+  }
+  $('cells').innerHTML=h;
+  $('todayBtn').hidden=anchor===TODAY||!inFile(TODAY);
+}
+function render(){
+  const w=windowDays();
+  renderRange(w);renderKpis(w);renderDays(w);renderDetail(w);renderCal(w);
+}
+$('cells').addEventListener('click',e=>{const b=e.target.closest('button[data-day]');if(!b)return;anchor=b.dataset.day;render();window.scrollTo({top:0,behavior:'smooth'})});
+$('todayBtn').addEventListener('click',()=>{anchor=TODAY;render()});
+render();
+</script>
