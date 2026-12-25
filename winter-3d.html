@@ -52,7 +52,8 @@ button:focus-visible{outline:3px solid #e0952b}
 <nav id="list" class="p"></nav>
 <aside id="info" class="p"><button id="close" aria-label="close">✕</button><h2 id="iName"></h2><p id="iText"></p><div id="tourNav"></div></aside>
 <div id="ctl" class="p">
- <div class="row" style="margin:0"><b id="clock"></b><input id="hour" type="range" min="0" max="23.9" step="0.05" value="17.3" aria-label="time"></div>
+ <div class="row" style="margin:0"><b id="clock"></b><input id="hour" type="range" min="0" max="23.9" step="0.05" value="7.25" aria-label="time"></div>
+ <div class="row"><button data-h="7.25">🌅 07:15</button><button data-h="12">☀ 12:00</button><button data-h="17.33">🌇 17:20</button><button data-h="20">🌙 20:00</button></div>
  <div class="row" id="weather"></div>
  <div id="note"></div>
 </div>
@@ -102,28 +103,51 @@ const t=(a,b)=>lang?b:a, $=id=>document.getElementById(id);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0x8899bb,220,900);
 const camera=new THREE.PerspectiveCamera(45,1,1,3000);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true; controls.maxPolarAngle=1.47; controls.minDistance=20; controls.maxDistance=420;
-const HOME={p:new THREE.Vector3(115,105,185),t:new THREE.Vector3(0,0,0)};
+const HOME={p:new THREE.Vector3(105,78,190),t:new THREE.Vector3(0,0,0)};
 camera.position.set(260,200,400);
 let fly={p:HOME.p.clone(),t:HOME.t.clone()};
 controls.addEventListener('start',()=>{fly=null;follow=false;});
 
 const sun=new THREE.DirectionalLight(0xffffff,2);
-sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0005;
-Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,far:700});
+sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<760?2048:4096,innerWidth<760?2048:4096); sun.shadow.normalBias=.4; sun.shadow.bias=-0.0005;
+Object.assign(sun.shadow.camera,{left:-135,right:135,top:135,bottom:-135,far:700});
 const hemi=new THREE.HemisphereLight(0xbcd0ff,0x8a8fa8,1);
 scene.add(sun,hemi);
+
+/* ---------- ท้องฟ้า: ไล่สี ดวงอาทิตย์ เมฆ ---------- */
+const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunC:{value:new THREE.Color()},sunD:{value:new THREE.Vector3(0,1,0)},cover:{value:.35},disc:{value:1}};
+const skyMat=new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
+ vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform vec3 top,hor,sunC,sunD;uniform float cover,disc;varying vec3 d;
+ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
+ void main(){vec3 v=normalize(d);float y=max(v.y,0.);float m=max(dot(v,sunD),0.);
+  vec3 c=mix(hor,top,pow(y,.45));
+  c+=sunC*(pow(m,6.)*.22+pow(m,60.)*.35+(smoothstep(.9993,.9996,m)*6.)*disc);
+  float k=fbm(v.xz/(y+.12)*1.6);float cl=smoothstep(.75-cover*.45,.95-cover*.3,k)*smoothstep(0.,.12,y);
+  c=mix(c,mix(hor*1.12,sunC,.25+.5*pow(m,4.)),cl*.8);
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }`});
+const dome=new THREE.Mesh(new THREE.SphereGeometry(1500,32,20),skyMat);dome.frustumCulled=false;dome.renderOrder=-1;scene.add(dome);
+const pmrem=new THREE.PMREMGenerator(renderer),envScene=new THREE.Scene();
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,20),skyMat));
+let envRT;
+function updateEnv(){envRT?.dispose();envRT=pmrem.fromScene(envScene);scene.environment=envRT.texture;}
 
 /* ---------- ตัวช่วยสร้างรูปทรง ---------- */
 const mats={};
 const M=(c,o={})=>mats[c+JSON.stringify(o)]??=new THREE.MeshStandardMaterial({color:c,roughness:.85,...o});
-const winMat=new THREE.MeshStandardMaterial({color:0x28364f,emissive:0xffc56b,emissiveIntensity:0,roughness:.3});
+const winMat=new THREE.MeshStandardMaterial({color:0x3c5878,emissive:0xffc56b,emissiveIntensity:0,roughness:.08,metalness:.75});
 const lampMat=new THREE.MeshBasicMaterial({color:0xffdca0});
 function mesh(geo,mat,x,y,z,parent=scene){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
 const box=(w,h,d,c,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),typeof c==='number'?M(c):c,x,y,z,p);
@@ -133,6 +157,11 @@ const ball=(r,c,x,y,z,p)=>mesh(new THREE.SphereGeometry(r,12,9),typeof c==='numb
 /* ---------- พื้น ถนน รั้ว ---------- */
 const SNOW=0xe8eefa;
 const ground=mesh(new THREE.PlaneGeometry(2000,2000),M(0xd5deee),0,0,0); ground.rotation.x=-Math.PI/2; ground.castShadow=false;
+{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#f2f4f8';g.fillRect(0,0,256,256);
+ for(let i=0;i<9000;i++){const l=215+Math.random()*40|0;g.fillStyle=`rgba(${l-8},${l-3},${l+6},.55)`;const r=Math.random()*(i<60?18:2.2);
+  const x=Math.random()*256,y=Math.random()*256;for(const dx of[-256,0,256])for(const dy of[-256,0,256]){g.beginPath();g.arc(x+dx,y+dy,r,0,7);g.fill();}}
+ const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(36,36);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=8;
+ ground.material=new THREE.MeshStandardMaterial({color:0xdde4f0,map:tx,bumpMap:tx,bumpScale:1.5,roughness:.9});}
 box(210,.2,11,0x6f7789,0,.1,2); box(210,.2,12,0x6f7789,0,.1,62); box(11,.2,60,0x6f7789,-28,.1,32);
 for(let x=-100;x<100;x+=9){box(4,.05,.35,SNOW,x,.23,2);box(4,.05,.35,SNOW,x,.23,62);}
 for(let x=-105;x<=105;x+=5){box(.3,2,.3,0x44506a,x,1,-62);if(x<-36||x>-20)box(.3,2,.3,0x44506a,x,1,54);}
@@ -146,6 +175,8 @@ function building(id,wall,accent,rows){
  box(w,h,d,wall,x,h/2,z,g);
  box(w+.4,1.1,d+.4,accent,x,h-1,z,g);
  box(w+1.2,.7,d+1.2,SNOW,x,h+.35,z,g);
+ box(w+.5,1,d+.5,0x8b93a3,x,.5,z,g);
+ for(let i=-w/2;i<=w/2+.1;i+=w/8){box(.25,h-1.6,.2,0xaab4c4,x+i,h/2-.3,z+d/2+.05,g);box(.25,h-1.6,.2,0xaab4c4,x+i,h/2-.3,z-d/2-.05,g);}
  for(let r=0;r<rows;r++){const y=2.6+r*3.4;
   for(let i=-w/2+3;i<=w/2-3;i+=4){box(2.2,1.7,.3,winMat,x+i,y,z+d/2,g);box(2.2,1.7,.3,winMat,x+i,y,z-d/2,g);}
   for(let k=-d/2+3;k<=d/2-3;k+=4){box(.3,1.7,2.2,winMat,x+w/2,y,z+k,g);box(.3,1.7,2.2,winMat,x-w/2,y,z+k,g);}
@@ -249,6 +280,10 @@ const spark=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',
 spark.frustumCulled=false; scene.add(spark); let si=0;
 const santaPos=(time,out)=>{const a=time*.16;return out.set(Math.cos(a)*95,36+Math.sin(a*3)*5,Math.sin(a)*58);};
 
+/* ---------- หมอกเช้า ---------- */
+const mistMat=new THREE.SpriteMaterial({map:dot,color:0xfff1e2,transparent:true,opacity:0,depthWrite:false});
+const mist=[...Array(46)].map(()=>{const m=new THREE.Sprite(mistMat);m.position.set((Math.random()-.5)*420,2+Math.random()*4,(Math.random()-.5)*320);m.scale.set(60+Math.random()*50,10+Math.random()*8,1);scene.add(m);return m;});
+
 /* ---------- หิมะ ---------- */
 const N=7000, sp=new Float32Array(N*3);
 for(let i=0;i<N;i++){sp[i*3]=(Math.random()-.5)*360;sp[i*3+1]=Math.random()*130;sp[i*3+2]=(Math.random()-.5)*360;}
@@ -264,22 +299,30 @@ function sunAt(h){const R=Math.PI/180,lat=13.455*R,dec=-23.4*R,H=(h+(101.031-105
  const up=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H);
  const east=-Math.cos(dec)*Math.sin(H), north=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(H);
  return new THREE.Vector3(east,up,-north);}
-const C=c=>new THREE.Color(c), sky=C(0), ss=THREE.MathUtils.smoothstep;
+const C=c=>new THREE.Color(c), ss=THREE.MathUtils.smoothstep;
 function applyTime(){
- const h=+$('hour').value, v=sunAt(h), day=ss(v.y,-.08,.3), gold=ss(v.y,-.12,.02)*(1-ss(v.y,.05,.4));
- sky.copy(C(0x0b1430)).lerp(C(0x9db8da),day).lerp(C(0xc98f9c),gold*.75);
- if(weather!=='clear')sky.lerp(C(0x8a96ad),day*(weather==='heavy'?.7:.3));
- scene.background=sky; scene.fog.color.copy(sky);
- scene.fog.near=weather==='heavy'?120:260; scene.fog.far=weather==='heavy'?550:1000;
+ const h=+$('hour').value, v=sunAt(h), day=ss(v.y,-.1,.45), gold=ss(v.y,-.12,0)*(1-ss(v.y,.08,.45));
+ const morning=h<12, overcast=weather==='heavy'?.75:weather==='light'?.18:0;
+ const top=C(0x070d22).lerp(C(0x3f78c4),day).lerp(C(0x6d86bd),gold*.55);
+ const hor=C(0x141d38).lerp(C(0xc4dbf0),day).lerp(C(morning?0xf6c9a0:0xe89a86),gold*.85);
+ const grey=C(0x97a2b5).multiplyScalar(.25+.75*day); top.lerp(grey,overcast);hor.lerp(grey,overcast*.7);
+ skyU.top.value.copy(top);skyU.hor.value.copy(hor);
+ skyU.sunD.value.copy(v).normalize();
+ skyU.sunC.value.set(0xfff4e0).lerp(C(0xffb46a),gold).multiplyScalar(ss(v.y,-.06,.03)*(1-overcast));
+ skyU.cover.value=weather==='heavy'?1:weather==='light'?.45:.22;
+ scene.fog.color.copy(hor);
+ scene.fog.near=weather==='heavy'?120:morning?170:260; scene.fog.far=weather==='heavy'?550:morning?850:1100;
  const night=v.y<0;
- sun.position.copy(night?new THREE.Vector3(.3,.8,.5):v.setY(Math.max(v.y,.08))).multiplyScalar(300);
- sun.color.set(night?0x8fa8e8:0xffffff).lerp(C(0xffa860),night?0:gold);
- sun.intensity=night?.6:.8+day*1.7;
- hemi.intensity=.9+day*.9;
- winMat.emissiveIntensity=(1-ss(v.y,.0,.25))*1.5;
+ sun.position.copy(night?new THREE.Vector3(.3,.8,.5):v.clone().setY(Math.max(v.y,.12))).normalize().multiplyScalar(300);
+ sun.color.set(night?0x8fa8e8:0xfff6ea).lerp(C(0xffb066),night?0:gold);
+ sun.intensity=(night?.5:1.2+day*1.6+gold*.5)*(1-overcast*.6);
+ hemi.intensity=.45+day*.35+overcast*.4;
+ scene.environmentIntensity=.35+day*.25;
+ winMat.emissiveIntensity=(1-ss(v.y,.02,.3))*1.5;
+ mistMat.opacity=(morning?ss(h,5,6.5)*(1-ss(h,7.8,10)):0)*.3;
  stars.material.opacity=1-day; stars.visible=weather==='clear';
- const hh=Math.floor(h),mm=Math.floor((h-hh)*60);
- $('clock').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+ const mm=Math.round(h*60);
+ $('clock').textContent=`${String(Math.floor(mm/60)).padStart(2,'0')}:${String(mm%60).padStart(2,'0')}`;
 }
 
 /* ---------- หน้าจอ ---------- */
@@ -296,10 +339,10 @@ function render(){
  $('bExplore').textContent=t('สำรวจ','Explore'); $('bTour').textContent=t('ทัวร์','Tour');
  $('bSanta').textContent=t('🦌 ตามซานต้า','🦌 Follow Santa'); $('bCredit').textContent=t('เครดิต','Credits'); $('bLang').textContent=lang?'ไทย':'EN';
  $('bExplore').className=tour<0?'on':''; $('bTour').className=tour>=0?'on':''; $('bSanta').className=follow?'on':'';
- $('note').textContent=t('ผังและขนาดอาคารเป็นค่าสมมติ ไม่ใช่ผังจริง • หิมะและซานต้าเป็นจินตนาการ','Layout and sizes are invented, not the real site plan. Snow and Santa are fiction.');
+ $('note').textContent=t('ผังและขนาดอาคารเป็นค่าสมมติ ไม่ใช่ผังจริง • ไม่ใช่เว็บทางการของบริษัท • หิมะและซานต้าเป็นจินตนาการ','Layout and sizes are invented, not the real site plan. Not an official company website. Snow and Santa are fiction.');
  $('list').innerHTML=''; for(const id in PARTS){const b=document.createElement('button');b.textContent=PARTS[id][lang];b.className=sel===id?'on':'';b.onclick=()=>select(id);$('list').append(b);tags[id].textContent=PARTS[id][lang];}
  $('weather').innerHTML=''; for(const [k,a,b] of[['light','❄ หิมะเบา','❄ Light snow'],['heavy','🌨 หิมะหนา','🌨 Heavy snow'],['clear','✨ ฟ้าใส','✨ Clear']]){
-  const e=document.createElement('button');e.textContent=t(a,b);e.className=weather===k?'on':'';e.onclick=()=>{weather=k;snowGeo.setDrawRange(0,k==='light'?2600:k==='heavy'?N:0);applyTime();render();};$('weather').append(e);}
+  const e=document.createElement('button');e.textContent=t(a,b);e.className=weather===k?'on':'';e.onclick=()=>{weather=k;snowGeo.setDrawRange(0,k==='light'?2600:k==='heavy'?N:0);applyTime();updateEnv();render();};$('weather').append(e);}
  const info=$('info'); info.style.display=(sel||tour>=0)?'block':'none'; $('tourNav').innerHTML='';
  if(tour>=0){const s=TOUR[tour];$('iName').textContent=s[1+lang];$('iText').textContent=s[3+lang];
   const add=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.onclick=fn;$('tourNav').append(b);};
@@ -318,7 +361,8 @@ $('roll').firstElementChild.addEventListener('animationend',()=>$('roll').classL
 $('bExplore').onclick=()=>select(null); $('bTour').onclick=()=>step(0); $('close').onclick=()=>select(null);
 $('bCredit').onclick=roll; $('bLang').onclick=()=>{lang=1-lang;render();};
 $('bSanta').onclick=()=>{follow=!follow;fly=null;tour=-1;sel=null;render();if(!follow)focus(null);};
-$('hour').oninput=applyTime;
+$('hour').oninput=applyTime; $('hour').onchange=updateEnv;
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{$('hour').value=b.dataset.h;applyTime();updateEnv();});
 
 const ray=new THREE.Raycaster(); let down;
 renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
@@ -331,7 +375,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 dispatchEvent(new Event('resize'));
 {const a=spark.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,-50);}
-snowGeo.setDrawRange(0,2600); applyTime(); render(); focus(null);
+snowGeo.setDrawRange(0,2600); applyTime(); updateEnv(); render(); focus(null);
 
 /* ---------- วนภาพ ---------- */
 const clock=new THREE.Clock(), v=new THREE.Vector3(), ahead=new THREE.Vector3(), last=new THREE.Vector3();
@@ -345,7 +389,8 @@ renderer.setAnimationLoop(()=>{
  for(let i=0;i<a.count;i++)a.setY(i,a.getY(i)-dt*2.5);
  a.setXYZ(si++%a.count,tail.x+Math.random()*2-1,tail.y+Math.random()*2-1,tail.z+Math.random()*2-1); a.needsUpdate=true;
  for(let i=0;i<N;i++){let y=sp[i*3+1]-dt*(4+(i%5)*.8);if(y<0)y+=130;sp[i*3+1]=y;sp[i*3]+=Math.sin(time+i)*dt*1.4;}
- snowGeo.attributes.position.needsUpdate=true;
+ snowGeo.attributes.position.needsUpdate=true; dome.position.copy(camera.position);
+ mist.forEach(m=>{m.position.x+=dt*1.5;if(m.position.x>210)m.position.x=-210;});
  snow.position.set(controls.target.x,0,controls.target.z);
  trucks.forEach((tr,i)=>{const p=(time*9+i*120)%240-120;tr.position.set(i?-p:p,0,i?64.8:59.2);tr.rotation.y=i?Math.PI:0;});
  forks.forEach((f,i)=>{const c=time*.5+i*2,k=(Math.sin(c)+1)/2,dir=Math.cos(c)>0;
